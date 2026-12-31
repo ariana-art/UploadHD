@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "TrackedAccount": {
+      "title": "TrackedAccount",
+      "description": "Akun TikTok yang dipantau histori aktivitasnya oleh pengguna.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik data dari Firebase Auth."
+        },
+        "handle": {
+          "type": "string",
+          "description": "Username akun seperti @nama.akun (2-50 karakter)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan atau label akun (1-60 karakter)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Catatan opsional tentang akun (maksimal 200 karakter)."
+        },
+        "avatarColor": {
+          "type": "string",
+          "enum": ["CYAN", "ROSE", "EMERALD", "AMBER", "VIOLET"],
+          "description": "Preset warna aksen avatar."
+        },
+        "trackingActive": {
+          "type": "boolean",
+          "description": "Status apakah akun sedang dipantau."
+        },
+        "onlineActive": {
+          "type": "boolean",
+          "description": "Menandakan stopwatch sesi online sedang berjalan."
+        },
+        "onlineStartedAtMillis": {
+          "type": "integer",
+          "description": "Waktu mulai sesi online aktif dalam milidetik epoch (0 jika offline)."
+        },
+        "totalLikes": {
+          "type": "integer",
+          "description": "Akumulasi total like yang tercatat."
+        },
+        "totalComments": {
+          "type": "integer",
+          "description": "Akumulasi total komentar yang tercatat."
+        },
+        "totalOnlineSeconds": {
+          "type": "integer",
+          "description": "Akumulasi total durasi online dalam detik."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan dokumen (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "handle",
+        "displayName",
+        "avatarColor",
+        "trackingActive",
+        "onlineActive",
+        "onlineStartedAtMillis",
+        "totalLikes",
+        "totalComments",
+        "totalOnlineSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Catatan histori aktivitas akun berupa like, komentar, atau sesi online.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik data dari Firebase Auth."
+        },
+        "accountId": {
+          "type": "string",
+          "description": "ID dokumen TrackedAccount terkait."
+        },
+        "accountHandle": {
+          "type": "string",
+          "description": "Handle akun terdenormalisasi untuk tampilan dan pencarian."
+        },
+        "activityType": {
+          "type": "string",
+          "enum": ["LIKE", "COMMENT", "ONLINE"],
+          "description": "Jenis aktivitas yang dicatat."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["MANUAL", "TIMER", "IMPORT"],
+          "description": "Sumber pencatatan data aktivitas."
+        },
+        "title": {
+          "type": "string",
+          "description": "Judul ringkas aktivitas (1-120 karakter)."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Isi komentar, catatan, atau keterangan sesi (maksimal 500 karakter)."
+        },
+        "videoUrl": {
+          "type": "string",
+          "description": "Tautan opsional video terkait (maksimal 300 karakter)."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Durasi sesi online dalam detik (0 untuk like/komentar)."
+        },
+        "occurredAtMillis": {
+          "type": "integer",
+          "description": "Waktu kejadian aktivitas sebenarnya dalam milidetik epoch."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan dokumen (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "accountId",
+        "accountHandle",
+        "activityType",
+        "sourceType",
+        "title",
+        "durationSeconds",
+        "occurredAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "TrackedAccount" },
+      "description": "Daftar akun TikTok yang dipantau oleh masing-masing pengguna."
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "ActivityLog" },
+      "description": "Histori aktivitas like, komentar, dan sesi online milik masing-masing pengguna."
+    }
+  }
+}

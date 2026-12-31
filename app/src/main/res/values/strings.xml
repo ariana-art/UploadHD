@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">HD Ekspor</string>
+    <string name="nav_studio">Ekspor</string>
+    <string name="nav_guide">Regulasi</string>
+    <string name="nav_history">Riwayat</string>
+
+    <string name="pick_photo">Pilih Foto</string>
+    <string name="pick_video">Pilih Video</string>
+    <string name="export_now">Ekspor HD ke Galeri</string>
+    <string name="cancel_export">Batal Ekspor</string>
+    <string name="share_now">Bagikan Sekarang</string>
+    <string name="open_gallery">Buka di Galeri</string>
+    <string name="use_preset">Gunakan Preset</string>
+
+    <string name="cd_studio_hero">Latar belakang bingkai rasio aspek 9:16, 4:5, dan 1:1</string>
+    <string name="cd_media_preview">Pratinjau media sesuai rasio platform</string>
+</resources>

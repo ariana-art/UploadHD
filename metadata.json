@@ -1,0 +1,6 @@
+{
+  "name": "HD Ekspor",
+  "description": "Ekspor foto dan video sesuai regulasi resolusi, rasio, dan bitrate WhatsApp, TikTok, serta Instagram agar tetap tajam dan tidak pecah saat diunggah.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
