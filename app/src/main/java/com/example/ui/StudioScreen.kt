@@ -492,6 +492,15 @@ fun StudioScreen(
                 is ExportState.Completed -> {
                     ExportCompletedCard(
                         state = state,
+                        onUploadDirect = {
+                            MediaShareHelpers.uploadToPlatform(
+                                context = context,
+                                uri = state.result.outputUri,
+                                kind = state.result.mediaKind,
+                                platform = state.preset.platform,
+                                presetId = state.preset.id,
+                            )
+                        },
                         onShare = {
                             MediaShareHelpers.shareMedia(
                                 context = context,
@@ -539,18 +548,20 @@ fun StudioScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(R.string.export_now),
+                                text = "Ekspor HD & Siap Upload ${selectedPlatform.shortName}",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             )
                         }
-                        if (sourceMedia == null) {
-                            Text(
-                                text = "Pilih foto atau video di atas terlebih dahulu untuk memulai ekspor.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = InkMuted,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
-                        }
+                        Text(
+                            text = if (sourceMedia == null) {
+                                "Pilih foto atau video di atas untuk memulai ekspor anti-pecah."
+                            } else {
+                                "Setelah ekspor selesai, tombol Upload langsung ke ${selectedPlatform.displayName} akan langsung muncul."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkMuted,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
                     }
                 }
             }

@@ -10,6 +10,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.media.ExifInterface
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -29,6 +30,9 @@ data class ExportOutputResult(
     val height: Int,
     val exportedSizeBytes: Long,
     val mediaKind: MediaKind,
+    val actualBitrateBps: Long = 0L,
+    val formatLabel: String = "",
+    val isSharpened: Boolean = false,
 )
 
 object ImageExportEngine {
@@ -43,13 +47,13 @@ object ImageExportEngine {
         subtleSharpen: Boolean,
     ): Result<ExportOutputResult> = withContext(Dispatchers.IO) {
         try {
-            val rawBitmap = decodeOrientedBitmap(context, sourceUri, maxDimension = 3840)
+            val rawBitmap = decodeOrientedBitmap(context, sourceUri, maxDimension = 4096)
                 ?: return@withContext Result.failure(IllegalStateException("Gagal membaca gambar sumber."))
 
             val (targetW, targetH) = computeTargetDimensions(rawBitmap.width, rawBitmap.height, preset)
 
             val outputBitmap = if (preset.keepAspectWithinMax) {
-                scaleBitmapExact(rawBitmap, targetW, targetH)
+                progressiveScaleBitmap(rawBitmap, targetW, targetH)
             } else {
                 renderFramedBitmap(rawBitmap, targetW, targetH, fitMode)
             }
@@ -59,7 +63,7 @@ object ImageExportEngine {
             }
 
             val finalBitmap = if (subtleSharpen) {
-                applySubtleSharpen(outputBitmap).also {
+                applyAntiBlurSharpen(outputBitmap).also {
                     if (it !== outputBitmap) outputBitmap.recycle()
                 }
             } else {
@@ -86,6 +90,12 @@ object ImageExportEngine {
             val h = finalBitmap.height
             finalBitmap.recycle()
 
+            val fmtLabel = if (outputFormat == ImageOutputFormat.PNG) {
+                "PNG Lossless"
+            } else {
+                "JPEG $safeQuality%"
+            }
+
             Result.success(
                 ExportOutputResult(
                     outputUri = savedUri,
@@ -94,6 +104,8 @@ object ImageExportEngine {
                     height = h,
                     exportedSizeBytes = byteCount,
                     mediaKind = MediaKind.IMAGE,
+                    formatLabel = fmtLabel,
+                    isSharpened = subtleSharpen,
                 )
             )
         } catch (e: Exception) {
@@ -101,7 +113,7 @@ object ImageExportEngine {
         }
     }
 
-    private fun computeTargetDimensions(srcW: Int, srcH: Int, preset: ExportPreset): Pair<Int, Int> {
+    internal fun computeTargetDimensions(srcW: Int, srcH: Int, preset: ExportPreset): Pair<Int, Int> {
         if (!preset.keepAspectWithinMax) {
             return preset.width to preset.height
         }
@@ -134,33 +146,74 @@ object ImageExportEngine {
             BitmapFactory.decodeStream(it, null, decodeOpts)
         } ?: return null
 
-        val rotationDegrees = try {
+        val orientation = try {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 val exif = ExifInterface(stream)
-                when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                    else -> 0f
-                }
-            } ?: 0f
+                exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            } ?: ExifInterface.ORIENTATION_NORMAL
         } catch (_: Exception) {
-            0f
+            ExifInterface.ORIENTATION_NORMAL
         }
 
-        if (rotationDegrees == 0f) return bitmap
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                matrix.setRotate(180f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.setRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.setRotate(-90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+            else -> return bitmap
+        }
 
-        val matrix = Matrix().apply { postRotate(rotationDegrees) }
-        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-        if (rotated !== bitmap) bitmap.recycle()
-        return rotated
+        val transformed = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (transformed !== bitmap) bitmap.recycle()
+        return transformed
     }
 
-    private fun scaleBitmapExact(src: Bitmap, targetW: Int, targetH: Int): Bitmap {
+    /**
+     * Progressive half-step bilinear downscaling (mipmap-style pyramid) so shrinking
+     * large camera photos preserves fine detail and prevents aliasing/moiré.
+     */
+    private fun progressiveScaleBitmap(src: Bitmap, targetW: Int, targetH: Int): Bitmap {
+        var current = src
+        var curW = current.width
+        var curH = current.height
+
+        while (curW > targetW * 1.6f && curH > targetH * 1.6f) {
+            val nextW = (curW / 2).coerceAtLeast(targetW)
+            val nextH = (curH / 2).coerceAtLeast(targetH)
+            if (nextW == curW && nextH == curH) break
+            val step = Bitmap.createScaledBitmap(current, nextW, nextH, true)
+            if (current !== src && current !== step) {
+                current.recycle()
+            }
+            current = step
+            curW = current.width
+            curH = current.height
+        }
+
+        if (curW == targetW && curH == targetH) {
+            return current
+        }
+
         val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-        canvas.drawBitmap(src, null, RectF(0f, 0f, targetW.toFloat(), targetH.toFloat()), paint)
+        canvas.drawBitmap(current, null, RectF(0f, 0f, targetW.toFloat(), targetH.toFloat()), paint)
+        if (current !== src) {
+            current.recycle()
+        }
         return out
     }
 
@@ -177,14 +230,17 @@ object ImageExportEngine {
         when (fitMode) {
             FitMode.CROP -> {
                 val scale = max(targetW.toFloat() / src.width, targetH.toFloat() / src.height)
-                val drawW = src.width * scale
-                val drawH = src.height * scale
-                val left = (targetW - drawW) / 2f
-                val top = (targetH - drawH) / 2f
-                canvas.drawBitmap(src, null, RectF(left, top, left + drawW, top + drawH), paint)
+                val cropW = (targetW / scale).roundToInt().coerceIn(1, src.width)
+                val cropH = (targetH / scale).roundToInt().coerceIn(1, src.height)
+                val cropX = ((src.width - cropW) / 2).coerceAtLeast(0)
+                val cropY = ((src.height - cropH) / 2).coerceAtLeast(0)
+                val cropped = Bitmap.createBitmap(src, cropX, cropY, cropW, cropH)
+                val scaled = progressiveScaleBitmap(cropped, targetW, targetH)
+                if (cropped !== src && cropped !== scaled) cropped.recycle()
+                canvas.drawBitmap(scaled, 0f, 0f, paint)
+                if (scaled !== src) scaled.recycle()
             }
             FitMode.BLUR -> {
-                // Background estetik blur cepat dengan multi-pass downscale + upscale
                 val bgScale = max(targetW.toFloat() / src.width, targetH.toFloat() / src.height)
                 val bgW = (src.width * bgScale).roundToInt().coerceAtLeast(1)
                 val bgH = (src.height * bgScale).roundToInt().coerceAtLeast(1)
@@ -197,19 +253,18 @@ object ImageExportEngine {
                 canvas.drawBitmap(blurred, null, RectF(bgLeft, bgTop, bgLeft + bgW, bgTop + bgH), paint)
                 if (blurred !== tiny) blurred.recycle()
                 tiny.recycle()
-                // Lapisan gelap halus agar subjek utama menonjol
                 canvas.drawColor(Color.argb(72, 11, 14, 20))
-                drawFitCenter(canvas, src, targetW, targetH, paint)
+                drawSharpFitCenter(canvas, src, targetW, targetH, paint)
             }
             FitMode.BLACK -> {
                 canvas.drawColor(Color.rgb(11, 14, 20))
-                drawFitCenter(canvas, src, targetW, targetH, paint)
+                drawSharpFitCenter(canvas, src, targetW, targetH, paint)
             }
         }
         return out
     }
 
-    private fun drawFitCenter(
+    private fun drawSharpFitCenter(
         canvas: Canvas,
         src: Bitmap,
         targetW: Int,
@@ -217,11 +272,13 @@ object ImageExportEngine {
         paint: Paint,
     ) {
         val scale = min(targetW.toFloat() / src.width, targetH.toFloat() / src.height)
-        val drawW = src.width * scale
-        val drawH = src.height * scale
+        val drawW = (src.width * scale).roundToInt().coerceAtLeast(1)
+        val drawH = (src.height * scale).roundToInt().coerceAtLeast(1)
+        val sharpScaled = progressiveScaleBitmap(src, drawW, drawH)
         val left = (targetW - drawW) / 2f
         val top = (targetH - drawH) / 2f
-        canvas.drawBitmap(src, null, RectF(left, top, left + drawW, top + drawH), paint)
+        canvas.drawBitmap(sharpScaled, left, top, paint)
+        if (sharpScaled !== src) sharpScaled.recycle()
     }
 
     private fun fastBoxBlur(source: Bitmap, radius: Int): Bitmap {
@@ -271,10 +328,10 @@ object ImageExportEngine {
     }
 
     /**
-     * Penajaman halus (subtle unsharp-style convolution) untuk mengimbangi
-     * kompresi unggah WA/TikTok/IG tanpa membuat halo berlebihan.
+     * Penajaman anti-buram terkalibrasi (center = 1.8, cardinal = -0.2, sum = 1.0)
+     * agar detail tepi tetap jernih setelah re-kompresi WA/TikTok/IG tanpa halo berlebihan.
      */
-    private fun applySubtleSharpen(src: Bitmap): Bitmap {
+    private fun applyAntiBlurSharpen(src: Bitmap): Bitmap {
         val w = src.width
         val h = src.height
         if (w < 3 || h < 3) return src
@@ -283,7 +340,6 @@ object ImageExportEngine {
         src.getPixels(srcPixels, 0, w, 0, 0, w, h)
         val outPixels = srcPixels.copyOf()
 
-        // Kernel lembut: center = 1.6, cardinal = -0.15 (sum = 1.0)
         for (y in 1 until h - 1) {
             val row = y * w
             for (x in 1 until w - 1) {
@@ -293,11 +349,11 @@ object ImageExportEngine {
                 val l = srcPixels[row + x - 1]
                 val r = srcPixels[row + x + 1]
 
-                val red = (Color.red(c) * 1.6f - (Color.red(u) + Color.red(d) + Color.red(l) + Color.red(r)) * 0.15f)
+                val red = (Color.red(c) * 1.8f - (Color.red(u) + Color.red(d) + Color.red(l) + Color.red(r)) * 0.2f)
                     .roundToInt().coerceIn(0, 255)
-                val grn = (Color.green(c) * 1.6f - (Color.green(u) + Color.green(d) + Color.green(l) + Color.green(r)) * 0.15f)
+                val grn = (Color.green(c) * 1.8f - (Color.green(u) + Color.green(d) + Color.green(l) + Color.green(r)) * 0.2f)
                     .roundToInt().coerceIn(0, 255)
-                val blu = (Color.blue(c) * 1.6f - (Color.blue(u) + Color.blue(d) + Color.blue(l) + Color.blue(r)) * 0.15f)
+                val blu = (Color.blue(c) * 1.8f - (Color.blue(u) + Color.blue(d) + Color.blue(l) + Color.blue(r)) * 0.2f)
                     .roundToInt().coerceIn(0, 255)
 
                 outPixels[row + x] = Color.rgb(red, grn, blu)
@@ -349,6 +405,7 @@ object ImageExportEngine {
                 bitmap.compress(format, quality, stream)
                 stream.flush()
             }
+            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf(mimeType), null)
             return Uri.fromFile(file) to file.length()
         }
     }

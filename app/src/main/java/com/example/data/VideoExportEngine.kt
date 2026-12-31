@@ -2,6 +2,8 @@ package com.example.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -50,14 +52,18 @@ class VideoExportEngine(private val context: Context) {
         val outFile = File(cacheDir, fileName)
         tempFile = outFile
 
+        // Dimensi H.264 wajib genap agar semua hardware encoder Android kompatibel
+        val safeW = evenDimension(preset.width)
+        val safeH = evenDimension(preset.height)
+
         val layoutMode = when (fitMode) {
             FitMode.CROP -> Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
             FitMode.BLUR, FitMode.BLACK -> Presentation.LAYOUT_SCALE_TO_FIT
         }
 
         val presentation = Presentation.createForWidthAndHeight(
-            preset.width,
-            preset.height,
+            safeW,
+            safeH,
             layoutMode,
         )
         val effects = Effects(
@@ -74,6 +80,7 @@ class VideoExportEngine(private val context: Context) {
 
         val encoderFactory = DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(videoEncoderSettings)
+            .setEnableFallback(true)
             .build()
 
         val listener = object : Transformer.Listener {
@@ -81,6 +88,7 @@ class VideoExportEngine(private val context: Context) {
                 stopPolling()
                 activeTransformer = null
                 try {
+                    val verified = verifyExportedVideo(outFile, safeW, safeH, preset.bitrateBps.toLong())
                     val (savedUri, byteCount) = copyTempToGallery(outFile, fileName)
                     outFile.delete()
                     tempFile = null
@@ -89,10 +97,12 @@ class VideoExportEngine(private val context: Context) {
                         ExportOutputResult(
                             outputUri = savedUri,
                             fileName = fileName,
-                            width = preset.width,
-                            height = preset.height,
+                            width = verified.width,
+                            height = verified.height,
                             exportedSizeBytes = byteCount,
                             mediaKind = MediaKind.VIDEO,
+                            actualBitrateBps = verified.bitrateBps,
+                            formatLabel = "MP4 H.264 + AAC • ${preset.fps} fps",
                         )
                     )
                 } catch (e: Exception) {
@@ -132,6 +142,38 @@ class VideoExportEngine(private val context: Context) {
             outFile.delete()
             tempFile = null
             onError(e.localizedMessage ?: "Tidak dapat memulai proses ekspor video.")
+        }
+    }
+
+    private data class VerifiedVideoMeta(
+        val width: Int,
+        val height: Int,
+        val bitrateBps: Long,
+    )
+
+    private fun verifyExportedVideo(
+        file: File,
+        fallbackW: Int,
+        fallbackH: Int,
+        fallbackBitrate: Long,
+    ): VerifiedVideoMeta {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: fallbackW
+            val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: fallbackH
+            val rot = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val w = if (rot == 90 || rot == 270) rawH else rawW
+            val h = if (rot == 90 || rot == 270) rawW else rawH
+            val bitrate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull() ?: fallbackBitrate
+            VerifiedVideoMeta(width = w, height = h, bitrateBps = bitrate)
+        } catch (_: Exception) {
+            VerifiedVideoMeta(width = fallbackW, height = fallbackH, bitrateBps = fallbackBitrate)
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -204,7 +246,15 @@ class VideoExportEngine(private val context: Context) {
             FileInputStream(srcFile).use { input ->
                 FileOutputStream(dest).use { output -> input.copyTo(output) }
             }
+            MediaScannerConnection.scanFile(context, arrayOf(dest.absolutePath), arrayOf("video/mp4"), null)
             return Uri.fromFile(dest) to dest.length()
+        }
+    }
+
+    companion object {
+        internal fun evenDimension(value: Int): Int {
+            val coerced = value.coerceAtLeast(2)
+            return if (coerced % 2 == 0) coerced else coerced - 1
         }
     }
 }

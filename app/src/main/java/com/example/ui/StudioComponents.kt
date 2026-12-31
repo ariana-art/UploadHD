@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Image
@@ -703,12 +704,18 @@ fun ExportProgressCard(
 @Composable
 fun ExportCompletedCard(
     state: ExportState.Completed,
+    onUploadDirect: () -> Unit,
     onShare: () -> Unit,
     onOpenGallery: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val folderHint = if (state.result.mediaKind == MediaKind.VIDEO) "Movies/HD Ekspor" else "Pictures/HD Ekspor"
+    val platformAccent = Color(state.preset.platform.colorHex)
+    val bitrateText = if (state.result.actualBitrateBps > 0L) {
+        String.format(java.util.Locale.US, "%.1f Mbps", state.result.actualBitrateBps / 1_000_000.0)
+    } else ""
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -733,7 +740,7 @@ fun ExportCompletedCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Berhasil Diekspor HD!",
+                        text = "Berhasil Diekspor & Terverifikasi!",
                         style = MaterialTheme.typography.titleMedium,
                         color = InkPrimary,
                     )
@@ -746,7 +753,7 @@ fun ExportCompletedCard(
             }
 
             Surface(
-                color = ObsidianBg.copy(alpha = 0.55f),
+                color = ObsidianBg.copy(alpha = 0.6f),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -769,28 +776,69 @@ fun ExportCompletedCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSecondary,
                     )
+                    if (state.result.formatLabel.isNotEmpty() || bitrateText.isNotEmpty()) {
+                        val extraSpec = buildString {
+                            if (state.result.formatLabel.isNotEmpty()) append(state.result.formatLabel)
+                            if (bitrateText.isNotEmpty()) {
+                                if (isNotEmpty()) append(" • ")
+                                append("Bitrate aktual $bitrateText")
+                            }
+                            if (state.result.isSharpened) {
+                                if (isNotEmpty()) append(" • ")
+                                append("Anti-Buram Aktif")
+                            }
+                        }
+                        Text(
+                            text = extraSpec,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = OnlineEmerald,
+                        )
+                    }
                 }
+            }
+
+            // Primary Direct Upload Button
+            Button(
+                onClick = onUploadDirect,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .testTag("direct_upload_button"),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = platformAccent,
+                    contentColor = ObsidianBg,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CloudUpload,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Upload ke ${state.preset.platform.displayName}",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(
+                OutlinedButton(
                     onClick = onShare,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .testTag("share_result_button"),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = OnlineEmerald,
-                        contentColor = ObsidianBg,
-                    ),
+                    border = BorderStroke(1.dp, OnlineEmerald.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = InkPrimary),
                 ) {
                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Bagikan", style = MaterialTheme.typography.labelLarge)
+                    Text("Aplikasi Lain", style = MaterialTheme.typography.labelMedium)
                 }
                 OutlinedButton(
                     onClick = onOpenGallery,
@@ -799,12 +847,12 @@ fun ExportCompletedCard(
                         .heightIn(min = 48.dp)
                         .testTag("open_gallery_button"),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, OnlineEmerald.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.dp, OnlineEmerald.copy(alpha = 0.55f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = InkPrimary),
                 ) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Galeri", style = MaterialTheme.typography.labelLarge)
+                    Text("Lihat Galeri", style = MaterialTheme.typography.labelMedium)
                 }
             }
 

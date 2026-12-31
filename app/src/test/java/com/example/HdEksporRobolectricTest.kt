@@ -194,4 +194,56 @@ class HdEksporRobolectricTest {
         val badJson = "{broken"
         assertTrue(com.example.data.AppUpdateChecker.parseManifestJson(badJson) is com.example.data.UpdateCheckResult.Error)
     }
+
+    @Test
+    fun videoAndImageHelpers_enforceEvenH264DimensionsAndNoUpscale() {
+        assertEquals(1080, com.example.data.VideoExportEngine.evenDimension(1080))
+        assertEquals(566, com.example.data.VideoExportEngine.evenDimension(567))
+        assertEquals(2, com.example.data.VideoExportEngine.evenDimension(1))
+
+        val waChat = ExportPresets.byId("wa_img_chat")!!
+        // Small photo must not be softly upscaled beyond its native dimensions
+        assertEquals(1000 to 750, com.example.data.ImageExportEngine.computeTargetDimensions(1000, 750, waChat))
+        // Large photo shrinks cleanly keeping exact aspect ratio within 1600px
+        assertEquals(1600 to 1200, com.example.data.ImageExportEngine.computeTargetDimensions(4000, 3000, waChat))
+    }
+
+    @Test
+    fun exportCompletedCard_showsDirectUploadAndVerifiedSpecs() {
+        val preset = ExportPresets.byId("tt_vid_fyp")!!
+        val source = com.example.data.SourceMediaInfo(
+            uri = android.net.Uri.parse("content://media/external/video/media/10"),
+            kind = MediaKind.VIDEO,
+            displayName = "sample.mp4",
+            width = 720,
+            height = 1280,
+            sizeBytes = 2_000_000L,
+            durationMs = 12_000L,
+        )
+        val result = com.example.data.ExportOutputResult(
+            outputUri = android.net.Uri.parse("content://media/external/video/media/11"),
+            fileName = "HD_TikTok_tt_vid_fyp.mp4",
+            width = 1080,
+            height = 1920,
+            exportedSizeBytes = 5_500_000L,
+            mediaKind = MediaKind.VIDEO,
+            actualBitrateBps = 11_800_000L,
+            formatLabel = "MP4 H.264 + AAC • 30 fps",
+        )
+        composeTestRule.setContent {
+            HdEksporTheme {
+                com.example.ui.ExportCompletedCard(
+                    state = com.example.ui.ExportState.Completed(result, source, preset),
+                    onUploadDirect = {},
+                    onShare = {},
+                    onOpenGallery = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("direct_upload_button").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Upload ke TikTok").assertIsDisplayed()
+        composeTestRule.onNodeWithText("MP4 H.264 + AAC • 30 fps • Bitrate aktual 11.8 Mbps").assertIsDisplayed()
+    }
 }

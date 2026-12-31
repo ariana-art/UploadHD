@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -174,6 +175,15 @@ fun ExportHistoryScreen(
         items(records, key = { it.id }) { record ->
             ExportRecordCard(
                 record = record,
+                onUpload = {
+                    MediaShareHelpers.uploadToPlatform(
+                        context = context,
+                        uri = Uri.parse(record.outputUri),
+                        kind = record.kind,
+                        platform = record.platform,
+                        presetId = record.presetId,
+                    )
+                },
                 onShare = {
                     MediaShareHelpers.shareMedia(
                         context = context,
@@ -263,6 +273,7 @@ fun ExportHistoryScreen(
 @Composable
 private fun ExportRecordCard(
     record: ExportRecordEntity,
+    onUpload: () -> Unit,
     onShare: () -> Unit,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
@@ -354,6 +365,26 @@ private fun ExportRecordCard(
                         color = InkMuted,
                     )
                 }
+            }
+
+            Button(
+                onClick = onUpload,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("history_upload_${record.id}"),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent,
+                    contentColor = ObsidianBg,
+                ),
+            ) {
+                Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "Upload ke ${record.platform.displayName}",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                )
             }
 
             Row(

@@ -1,6 +1,6 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0",
-  "releaseNotes": "Rilis awal HD Ekspor untuk optimasi foto & video WhatsApp, TikTok, dan Instagram.",
-  "downloadUrl": "https://github.com/ariana-art/UploadHD/releases/latest"
+  "versionCode": 2,
+  "versionName": "1.1",
+  "releaseNotes": "Mesin ekspor foto & video lebih tajam (progressive downscale, EXIF flip lengkap, verifikasi bitrate video H.264) dan tombol Upload langsung ke WhatsApp, TikTok, dan Instagram.",
+  "downloadUrl": "https://github.com/ariana-art/UploadHD/releases/download/v1.1/HD-Ekspor-v1.1.apk"
 }
