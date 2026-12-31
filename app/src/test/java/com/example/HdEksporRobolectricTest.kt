@@ -147,5 +147,51 @@ class HdEksporRobolectricTest {
         composeTestRule.onNodeWithTag("nav_tab_history").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Belum Ada Riwayat Ekspor").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("open_update_dialog_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun appUpdateDialog_rendersVersionAndControls() {
+        composeTestRule.setContent {
+            HdEksporTheme {
+                com.example.ui.AppUpdateDialogContent(onDismiss = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Pembaruan Aplikasi").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("update_manifest_url_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("check_update_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("copy_sample_manifest_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun appUpdateChecker_validatesHttpsAndParsesManifests() {
+        assertTrue(com.example.data.AppUpdateChecker.isValidHttpsUrl("https://example.com/update.json"))
+        assertTrue(!com.example.data.AppUpdateChecker.isValidHttpsUrl("http://example.com/update.json"))
+        assertTrue(!com.example.data.AppUpdateChecker.isValidHttpsUrl(""))
+
+        val newerJson = """
+            {"versionCode": 5, "versionName": "2.0", "releaseNotes": "Fitur baru", "downloadUrl": "https://example.com/app"}
+        """.trimIndent()
+        val newerResult = com.example.data.AppUpdateChecker.parseManifestJson(newerJson, currentCode = 1, currentVersion = "1.0")
+        assertTrue(newerResult is com.example.data.UpdateCheckResult.UpdateAvailable)
+        val avail = newerResult as com.example.data.UpdateCheckResult.UpdateAvailable
+        assertEquals(5, avail.manifest.versionCode)
+        assertEquals("2.0", avail.manifest.versionName)
+
+        val sameJson = """
+            {"versionCode": 1, "versionName": "1.0", "releaseNotes": "Sama", "downloadUrl": "https://example.com/app"}
+        """.trimIndent()
+        val sameResult = com.example.data.AppUpdateChecker.parseManifestJson(sameJson, currentCode = 1, currentVersion = "1.0")
+        assertTrue(sameResult is com.example.data.UpdateCheckResult.UpToDate)
+
+        val insecureDownload = """
+            {"versionCode": 2, "versionName": "1.1", "releaseNotes": "HTTP", "downloadUrl": "http://example.com/app.apk"}
+        """.trimIndent()
+        val insecureResult = com.example.data.AppUpdateChecker.parseManifestJson(insecureDownload, currentCode = 1, currentVersion = "1.0")
+        assertTrue(insecureResult is com.example.data.UpdateCheckResult.Error)
+
+        val badJson = "{broken"
+        assertTrue(com.example.data.AppUpdateChecker.parseManifestJson(badJson) is com.example.data.UpdateCheckResult.Error)
     }
 }

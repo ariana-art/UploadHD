@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -26,8 +28,8 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
@@ -47,9 +49,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -57,6 +62,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.BuildConfig
 import com.example.R
 import com.example.ui.theme.CyanContainer
 import com.example.ui.theme.ElectricCyan
@@ -65,8 +71,6 @@ import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.OnlineContainer
-import com.example.ui.theme.OnlineEmerald
 
 private data class NavItemSpec(
     val tab: AppTab,
@@ -108,6 +112,7 @@ fun HdEksporApp() {
     val activeTab by vm.activeTab.collectAsStateWithLifecycle()
     val historyRecords by vm.historyRecords.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         vm.messages.collect { message ->
@@ -260,10 +265,11 @@ fun HdEksporApp() {
                 ) {
                     HdEksporTopHeader(
                         activeTab = activeTab,
+                        onOpenUpdate = { showUpdateDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 720.dp)
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                     )
 
                     Box(
@@ -291,15 +297,20 @@ fun HdEksporApp() {
             }
         }
     }
+
+    if (showUpdateDialog) {
+        AppUpdateDialog(onDismiss = { showUpdateDialog = false })
+    }
 }
 
 @Composable
 private fun HdEksporTopHeader(
     activeTab: AppTab,
+    onOpenUpdate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val subtitle = when (activeTab) {
-        AppTab.STUDIO -> "Studio Ekspor Anti-Pecah"
+        AppTab.STUDIO -> "Studio Ekspor Anti-Pecah • 100% Lokal"
         AppTab.GUIDE -> "Regulasi WhatsApp • TikTok • IG"
         AppTab.HISTORY -> "Arsip File Tersimpan di Galeri"
     }
@@ -323,25 +334,30 @@ private fun HdEksporTopHeader(
         }
 
         Surface(
-            color = OnlineContainer,
+            color = CyanContainer,
             shape = RoundedCornerShape(999.dp),
-            border = BorderStroke(1.dp, OnlineEmerald.copy(alpha = 0.35f)),
+            border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onOpenUpdate() }
+                .testTag("open_update_dialog_button"),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = "Pemrosesan lokal",
-                    tint = OnlineEmerald,
-                    modifier = Modifier.size(13.dp),
+                    imageVector = Icons.Rounded.SystemUpdateAlt,
+                    contentDescription = "Cek pembaruan aplikasi",
+                    tint = ElectricCyan,
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = "100% Lokal",
+                    text = "v${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = OnlineEmerald,
+                    color = ElectricCyan,
                 )
             }
         }
