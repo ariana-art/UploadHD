@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1",
-  "releaseNotes": "Mesin ekspor foto & video lebih tajam (progressive downscale, EXIF flip lengkap, verifikasi bitrate video H.264) dan tombol Upload langsung ke WhatsApp, TikTok, dan Instagram.",
-  "downloadUrl": "https://github.com/ariana-art/UploadHD/releases/download/v1.1/HD-Ekspor-v1.1.apk"
+  "versionCode": 3,
+  "versionName": "1.2",
+  "releaseNotes": "Menu AI Playground baru dengan dukungan multi-provider (Gemini, OpenAI, Groq, OpenRouter, Claude, Custom), auto-deteksi provider dari API key, enkripsi penyimpanan lokal, dan pengaturan lengkap.",
+  "downloadUrl": "https://github.com/ariana-art/UploadHD/releases/download/v1.2/HD-Ekspor-v1.2.apk"
 }

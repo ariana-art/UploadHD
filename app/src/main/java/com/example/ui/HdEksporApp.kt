@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -91,8 +93,8 @@ private val navItems = listOf(
     NavItemSpec(
         tab = AppTab.GUIDE,
         labelRes = R.string.nav_guide,
-        selectedIcon = Icons.Rounded.MenuBook,
-        unselectedIcon = Icons.Outlined.MenuBook,
+        selectedIcon = Icons.AutoMirrored.Rounded.MenuBook,
+        unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
         testTag = "nav_tab_guide",
     ),
     NavItemSpec(
@@ -102,12 +104,20 @@ private val navItems = listOf(
         unselectedIcon = Icons.Outlined.History,
         testTag = "nav_tab_history",
     ),
+    NavItemSpec(
+        tab = AppTab.PLAYGROUND,
+        labelRes = R.string.nav_playground,
+        selectedIcon = Icons.Rounded.AutoAwesome,
+        unselectedIcon = Icons.Outlined.AutoAwesome,
+        testTag = "nav_tab_playground",
+    ),
 )
 
 @Composable
 fun HdEksporApp() {
     val context = LocalContext.current
     val vm: ExportViewModel = viewModel(factory = ExportViewModel.provideFactory(context))
+    val aiVm: AiPlaygroundViewModel = viewModel(factory = AiPlaygroundViewModel.provideFactory(context))
 
     val activeTab by vm.activeTab.collectAsStateWithLifecycle()
     val historyRecords by vm.historyRecords.collectAsStateWithLifecycle()
@@ -290,6 +300,7 @@ fun HdEksporApp() {
                                     onClearAll = { vm.clearHistory() },
                                     onGoToStudio = { vm.selectTab(AppTab.STUDIO) },
                                 )
+                                AppTab.PLAYGROUND -> PlaygroundScreen(vm = aiVm)
                             }
                         }
                     }
@@ -313,6 +324,7 @@ private fun HdEksporTopHeader(
         AppTab.STUDIO -> "Studio Ekspor Anti-Pecah • 100% Lokal"
         AppTab.GUIDE -> "Regulasi WhatsApp • TikTok • IG"
         AppTab.HISTORY -> "Arsip File Tersimpan di Galeri"
+        AppTab.PLAYGROUND -> "AI Playground Multi-Provider"
     }
 
     Row(

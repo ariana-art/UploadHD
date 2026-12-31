@@ -3,6 +3,7 @@
     <string name="nav_studio">Ekspor</string>
     <string name="nav_guide">Regulasi</string>
     <string name="nav_history">Riwayat</string>
+    <string name="nav_playground">AI</string>
 
     <string name="pick_photo">Pilih Foto</string>
     <string name="pick_video">Pilih Video</string>

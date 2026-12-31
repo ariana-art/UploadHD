@@ -246,4 +246,50 @@ class HdEksporRobolectricTest {
         composeTestRule.onNodeWithText("Upload ke TikTok").assertIsDisplayed()
         composeTestRule.onNodeWithText("MP4 H.264 + AAC • 30 fps • Bitrate aktual 11.8 Mbps").assertIsDisplayed()
     }
+
+    @Test
+    fun aiProviderDetectionAndParsers_workCorrectly() {
+        assertEquals(com.example.data.AiProvider.GEMINI, com.example.data.AiProvider.detectFromKey("AIzaSyFakeKey123"))
+        assertEquals(com.example.data.AiProvider.OPENROUTER, com.example.data.AiProvider.detectFromKey("sk-or-v1-abc"))
+        assertEquals(com.example.data.AiProvider.ANTHROPIC, com.example.data.AiProvider.detectFromKey("sk-ant-api03-xyz"))
+        assertEquals(com.example.data.AiProvider.GROQ, com.example.data.AiProvider.detectFromKey("gsk_test123"))
+        assertEquals(com.example.data.AiProvider.OPENAI, com.example.data.AiProvider.detectFromKey("sk-proj-test"))
+        assertEquals(null, com.example.data.AiProvider.detectFromKey("unknown-key"))
+
+        val geminiBody = """{"candidates":[{"content":{"parts":[{"text":"Halo dari Gemini!"}]}}]}"""
+        assertEquals("Halo dari Gemini!", com.example.data.AiPlaygroundClient.parseGeminiResponse(geminiBody))
+
+        val openAiBody = """{"choices":[{"message":{"content":"Halo dari OpenAI!"}}]}"""
+        assertEquals("Halo dari OpenAI!", com.example.data.AiPlaygroundClient.parseOpenAiResponse(openAiBody))
+
+        val anthropicBody = """{"content":[{"type":"text","text":"Halo dari Claude!"}]}"""
+        assertEquals("Halo dari Claude!", com.example.data.AiPlaygroundClient.parseAnthropicResponse(anthropicBody))
+    }
+
+    @Test
+    fun aiSettingsDialogContent_rendersAllProvidersAndControls() {
+        composeTestRule.setContent {
+            HdEksporTheme {
+                com.example.ui.AiSettingsDialogContent(
+                    initialSettings = com.example.data.AiSettings(),
+                    testState = com.example.ui.ConnectionTestState.Idle,
+                    onTestConnection = {},
+                    onResetTestState = {},
+                    onSave = {},
+                    onClearKey = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Pengaturan AI Playground").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_api_key_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_provider_gemini").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_provider_openai").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_provider_groq").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_provider_openrouter").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_provider_anthropic").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_provider_custom").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_save_settings_button").assertIsDisplayed()
+    }
 }

@@ -33,6 +33,7 @@ enum class AppTab {
     STUDIO,
     GUIDE,
     HISTORY,
+    PLAYGROUND,
 }
 
 sealed interface ExportState {
